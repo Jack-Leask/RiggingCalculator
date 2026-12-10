@@ -10,6 +10,8 @@ import { kN, kgs, both } from "./format.js";
 import { PRESETS } from "./conductors.js";
 import { HELP, GUIDES } from "./help.js";
 import { dVert, dAngle, dTens, dRig } from "./diagrams.js";
+import { CHECKS, buildReport } from "./report.js";
+import { JOBS_KEY, cleanName, parseJobs, saveJob, deleteJob, findJob, restoreState, fileName } from "./jobs.js";
 
 var DEFAULTS = {
   tab:"basic", load:"vert",
@@ -19,15 +21,9 @@ var DEFAULTS = {
   vmode:"ws", ws:400, l1:450, h1:20, l2:450, h2:20, hw:60, dev:0,
   task:"lift", method:"tackle", dyn:1.1, parts:2, sheaves:2, fric:5, redir:90,
   legs:"1", slingAngle:60,
-  wHoist:"", wRope:"", wAnchor:"", wRedir:"", wSling:""
+  wHoist:"", wRope:"", wAnchor:"", wRedir:"", wSling:"",
+  jobName:""
 };
-var CHECKS = [
-  ["Hoist","hoist","Hoist or tackle blocks","Full design load"],
-  ["Rope","rope","Haul rope and capstan","Pull on the lead line"],
-  ["Anchor","anchor","Top anchor point","Load plus lead line pull"],
-  ["Redir","redir","Redirect block","Both rope legs on one block"],
-  ["Sling","sling","Sling or strop, per leg","Share of design load"]
-];
 var KEY = "conductor-rigging-loads-v5";
 var RADIOS = ["tab","load","tmode","vmode","method"];
 var S = {};
@@ -209,12 +205,108 @@ function onInput(e){
   if (t.id === "mass" || t.id === "uts") { S.cond = "custom"; $("cond").value = "custom"; }
   render(); save();
 }
-build(); load(); push(); render();
+
+/* ---------- saved jobs and export ---------- */
+var JOBS = [];
+function loadJobs(){ try { JOBS = parseJobs(localStorage.getItem(JOBS_KEY)); } catch (e) { JOBS = []; } }
+function storeJobs(){ try { localStorage.setItem(JOBS_KEY, JSON.stringify(JOBS)); return true; } catch (e) { return false; } }
+var noteTimer = null;
+function jobNote(msg, kind){
+  var e = $("nJ"); clearTimeout(noteTimer);
+  if (!msg) { e.hidden = true; return; }
+  e.hidden = false; e.textContent = msg; e.className = "note" + (kind ? " " + kind : "");
+  if (kind === "ok") noteTimer = setTimeout(function(){ e.hidden = true; }, 4000);
+}
+function when(iso){
+  var d = new Date(iso);
+  return isNaN(d) ? "" : d.toLocaleDateString("en-NZ", {day:"numeric", month:"short", year:"numeric"}) + ", " + d.toLocaleTimeString("en-NZ", {hour:"2-digit", minute:"2-digit"});
+}
+function showJobs(){
+  var ul = $("jobs"), cur = cleanName(S.jobName).toLowerCase();
+  ul.innerHTML = "";
+  $("jEmpty").hidden = JOBS.length > 0;
+  for (var i = 0; i < JOBS.length; i++) {
+    var j = JOBS[i], li = document.createElement("li"), nm = document.createElement("div"), b = document.createElement("b"), sp = document.createElement("span");
+    var mode = (j.state.tab === "adv" ? "Advanced" : "Basic") + " · " + (j.state.load === "tens" ? "tension" : "vertical");
+    li.className = j.name.toLowerCase() === cur ? "cur" : "";
+    nm.className = "jn"; b.textContent = j.name; sp.textContent = mode + " · saved " + when(j.savedAt);
+    nm.appendChild(b); nm.appendChild(sp); li.appendChild(nm);
+    li.appendChild(jobBtn("Open", "open", j)); li.appendChild(jobBtn("Delete", "del", j));
+    ul.appendChild(li);
+  }
+}
+function jobBtn(text, act, j){
+  var bt = document.createElement("button");
+  bt.type = "button"; bt.className = "reset"; bt.textContent = text;
+  bt.setAttribute("data-act", act); bt.setAttribute("data-id", j.id); bt.setAttribute("aria-label", text + " " + j.name);
+  return bt;
+}
+function onSave(){
+  var nm = cleanName($("jobName").value);
+  if (!nm) { jobNote("Give the job a name first.", ""); $("jobName").focus(); return; }
+  S.jobName = nm; $("jobName").value = nm; save();
+  var res = saveJob(JOBS, nm, S);
+  JOBS = res.jobs;
+  if (!storeJobs()) { loadJobs(); jobNote("Couldn't save: this device's storage is full or switched off.", "crit"); return; }
+  showJobs();
+  jobNote((res.replaced ? "Updated " : "Saved ") + nm + ".", "ok");
+}
+function onJobClick(e){
+  var bt = e.target.closest && e.target.closest("button[data-act]");
+  if (!bt) return;
+  var j = findJob(JOBS, bt.getAttribute("data-id"));
+  if (!j) return;
+  if (bt.getAttribute("data-act") === "open") {
+    S = restoreState(DEFAULTS, j);
+    push(); render(); save(); showJobs();
+    jobNote("Opened " + j.name + ".", "ok");
+    window.scrollTo({top:0, behavior:"smooth"});
+  } else if (window.confirm("Delete the saved job " + j.name + "?")) {
+    JOBS = deleteJob(JOBS, j.id); storeJobs(); showJobs();
+    jobNote("Deleted " + j.name + ".", "ok");
+  }
+}
+function report(){ return buildReport(S, calc(S), {name: cleanName(S.jobName), date: new Date()}); }
+function onCopy(){
+  var text = report();
+  function fallback(){
+    var ta = document.createElement("textarea");
+    ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    var ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+    document.body.removeChild(ta);
+    jobNote(ok ? "Results copied. Paste them into a message, email or form." : "Couldn't copy on this device. Use Save as file instead.", ok ? "ok" : "");
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function(){ jobNote("Results copied. Paste them into a message, email or form.", "ok"); }, fallback);
+  } else fallback();
+}
+function onShare(){
+  var nm = cleanName(S.jobName);
+  navigator.share({ title: "Rigging loads" + (nm ? ": " + nm : ""), text: report() }).catch(function(){});
+}
+function onFile(){
+  var blob = new Blob([report().replace(/\n/g, "\r\n")], {type:"text/plain;charset=utf-8"});
+  var a = document.createElement("a"), url = URL.createObjectURL(blob);
+  a.href = url; a.download = fileName(S.jobName, new Date());
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+}
+function onPrint(){ $("printOut").textContent = report(); window.print(); }
+
+build(); load(); loadJobs(); push(); render(); showJobs();
 document.addEventListener("input", onInput);
 document.addEventListener("change", onInput);
 $("reset").addEventListener("click", function(){
   S = {}; for (var k in DEFAULTS) S[k] = DEFAULTS[k];
-  push(); render(); save();
+  push(); render(); save(); showJobs();
 });
+$("jSave").addEventListener("click", onSave);
+$("jobName").addEventListener("keydown", function(e){ if (e.key === "Enter") { e.preventDefault(); onSave(); } });
+$("jobs").addEventListener("click", onJobClick);
+$("xCopy").addEventListener("click", onCopy);
+$("xFile").addEventListener("click", onFile);
+$("xPrint").addEventListener("click", onPrint);
+if (navigator.share) { $("xShare").hidden = false; $("xShare").addEventListener("click", onShare); }
 $("uImp").addEventListener("click", function(){ setUnits({massU:"lbft", tU:"lbf", wsU:"lk", spU:"lk", hU:"ft", wtU:"lb"}); });
 $("uMet").addEventListener("click", function(){ setUnits(METRIC); });
