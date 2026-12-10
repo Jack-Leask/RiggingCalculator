@@ -182,10 +182,31 @@
     <div class="note" id="nR" hidden></div>
   </section>
 
+  <section id="secJ">
+    <h2>Saved jobs and export</h2>
+    <p class="hint">Jobs are kept on this device only. Saving under a name already in the list updates that job.</p>
+    <div class="jrow">
+      <label class="f">Job name <span class="u">for example structure number and line</span>
+        <input type="text" id="jobName" maxlength="80" autocomplete="off" placeholder="e.g. BPE-TKU-B T112">
+      </label>
+      <button type="button" class="act" id="jSave">Save job</button>
+    </div>
+    <div class="note" id="nJ" hidden></div>
+    <ul class="jobs" id="jobs"></ul>
+    <p class="hint" id="jEmpty">No saved jobs yet.</p>
+    <div class="xrow">
+      <button type="button" class="reset" id="xCopy">Copy results</button>
+      <button type="button" class="reset" id="xShare" hidden>Share</button>
+      <button type="button" class="reset" id="xFile">Save as file</button>
+      <button type="button" class="reset" id="xPrint">Print</button>
+    </div>
+  </section>
+
   <footer>
     <p><strong>Reference aid only.</strong> Check every figure against the route plan and profile, the manufacturer's ratings and your company procedure before rigging. Conductor list is from the Prysmian NZ bare overhead conductor catalogue. Where the drawing states a conductor weight, use the drawing.</p>
     <p>Method: weight = mass × 9.81 × weight span. Weight span each side = span ÷ 2 + (tension ÷ unit weight) × (height difference ÷ span). Tension from sag = unit weight × span² ÷ (8 × sag). Return wave: tension = mass × (2 × span × returns ÷ time)². Tension at a structure = horizontal tension + unit weight × height above the low point of the span. Still air, no wind or ice. 1 link = 0.2012 m, 1 lb = 4.448 N, 1 lb/ft = 1.488 kg/m.</p>
   </footer>
+  <pre id="printOut" aria-hidden="true"></pre>
 </div>
 <script type="module" src="/src/main.js"></script>
 </body>

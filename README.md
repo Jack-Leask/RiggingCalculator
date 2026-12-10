@@ -28,11 +28,20 @@ npm run build    # writes the finished web files to dist/
 | `src/help.js` | Help text for each input and section |
 | `src/diagrams.js` | The diagrams, drawn from the inputs |
 | `src/format.js` | Number formatting (kN, kg) |
+| `src/jobs.js` | Saved jobs: save, update, open and delete named copies of the inputs |
+| `src/report.js` | The results as plain text, for copying, sharing, a file or printing |
 | `src/main.js` | Screen logic: showing and hiding inputs, results, saved state |
 | `src/styles.css` | Styles, light and dark |
 | `tests/calc.test.js` | Known jobs with hand-worked answers |
+| `tests/jobs.test.js` | Saved jobs and the exported results |
 
 Fonts are bundled, so the built app makes no network requests and works offline.
+
+## Saved jobs and export
+
+At the bottom of the page, name the job (for example the line and structure number) and press **Save job**. Saving under a name already in the list updates that job. **Open** puts every input back as it was saved. Jobs stay on the device.
+
+**Copy results**, **Share** (where the phone offers it), **Save as file** and **Print** all give the same plain-text summary: the job name, date, mode, the inputs in the drawing's own units, every result, and each rigging item with its WLL check.
 
 ## Method
 
@@ -49,4 +58,5 @@ Fonts are bundled, so the built app makes no network requests and works offline.
 - Independent engineering check of the formulas and conductor data.
 - Confirm the meaning of the `Sed` label on PLS-CADD drawings (treated as everyday weight span).
 - Default dynamic factor (1.1) and sheave friction (5%) are placeholders.
-- Next: saved jobs, editable conductor list, result export, first-launch terms screen, then Capacitor for iOS and Android.
+- Next: editable conductor list, first-launch terms screen, then Capacitor for iOS and Android.
+- Saved jobs live in the browser's local storage on one device. They don't sync between devices yet.
